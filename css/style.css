@@ -22,7 +22,7 @@ main {
   padding: max(2rem, env(safe-area-inset-top)) 1.25rem 3rem;
 }
 h1 { font-size: clamp(2.1rem, 9vw, 3.2rem); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 1.5rem; text-wrap: balance; }
-h1 span { color: var(--good); text-transform: lowercase; }
+#exercise-name { color: var(--good); text-transform: lowercase; }
 h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
 ol, ul { padding-left: 1.3rem; }
 li { margin: 0.35rem 0; }
@@ -99,10 +99,12 @@ summary { cursor: pointer; min-height: 2.75rem; display: list-item; padding: 0.6
 
 #verdict.good { color: var(--good); }
 #rep-list { list-style: none; padding: 0; }
-#rep-list li { display: flex; gap: 0.8rem; padding: 0.6rem 0; margin: 0; border-bottom: 1px solid var(--line); }
+#rep-list li { display: flex; flex-wrap: wrap; gap: 0.8rem; padding: 0.6rem 0; margin: 0; border-bottom: 1px solid var(--line); }
 #rep-list b { min-width: 2rem; font-variant-numeric: tabular-nums; }
 #rep-list .ok { color: var(--good); }
 #rep-list .ko { color: var(--bad); }
 #rep-list small { margin-left: auto; color: var(--muted); white-space: nowrap; }
+#rep-list canvas { width: 100%; border-radius: 0.6rem; }
+#rep-list .note { width: 100%; }
 .actions { display: grid; gap: 0.75rem; margin-top: 2rem; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

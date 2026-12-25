@@ -1,15 +1,18 @@
 import { exercises } from './exercises/index.js';
 import { beep, say, unlockSound } from './feedback.js';
 import { toImageSpace } from './geometry.js';
-import { CONNECTIONS, detect, loadPose } from './pose.js';
-import { createRepAnalyzer } from './rep-engine.js';
+import { CONNECTIONS, detect, loadPose, setPeople } from './pose.js';
 import { buildSession, loadSessions, saveSession, toPrompt } from './report.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
 const overlay = $('overlay');
 const ctx = overlay.getContext('2d');
-const FILE_STEP = 1 / 20; // secondes entre deux images analysées d'une vidéo
+const FILE_STEP = 1 / 20;     // secondes entre deux images analysées d'une vidéo
+const REVIEW_STEP = 1 / 30;   // idem pour revoir un lancer
+const REVIEW_BEFORE = 1600;   // ms revues avant et après la détection d'un lancer
+const REVIEW_AFTER = 100;
+const BUFFER_WIDTH = 640;
 
 let exercise = exercises[0];
 let run = null;      // séance en cours
@@ -22,6 +25,9 @@ const fill = (list, items) => list.replaceChildren(...items.map((item) => {
 }));
 const tag = (name, text, className = '') =>
   Object.assign(document.createElement(name), { textContent: text, className });
+/** Accorde un participe avec l'exercice : « 2 refusées », « 1 validé ». */
+const agree = (word, n = 1) => word + (exercise.feminine ? 'e' : '') + (n > 1 ? 's' : '');
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
 const show = (id) => {
   for (const screen of document.querySelectorAll('.screen')) screen.hidden = screen.id !== id;
   scrollTo(0, 0);
@@ -30,7 +36,9 @@ const show = (id) => {
 // --- Accueil ---------------------------------------------------------------
 
 function renderHome() {
-  $('exercise-name').textContent = exercise.name;
+  $('exercise-intro').textContent = exercise.feminine ? 'Seules les vraies' : 'Seuls les vrais';
+  $('exercise-name').textContent = exercise.title;
+  $('equipment-field').hidden = $('slow-field').hidden = !exercise.equipment;
   fill($('setup'), exercise.setup);
   fill($('rules'), exercise.rules);
   const past = loadSessions().slice(0, 5);
@@ -71,12 +79,16 @@ async function begin(file) {
       await video.play();
     }
     const landmarker = await loadPose();
+    await setPeople(landmarker, exercise.people);
     const level = $('level').value;
     run = {
       landmarker, stream, fileUrl, level,
       goal: Number($('goal').value),
       source: file ? 'video' : 'camera',
-      analyzer: createRepAnalyzer(exercise.build(level)),
+      equipment: exercise.equipment ? $('equipment').value : null,
+      speed: file && exercise.equipment ? Number($('slow').value) : 1,
+      analyzer: exercise.createAnalyzer(level),
+      buffer: [],
       startedAt: performance.now(),
       firstT: null, lastT: 0, celebrated: false, flashUntil: 0,
     };
@@ -101,7 +113,8 @@ function openFile(url) {
   });
 }
 
-function release({ stream, fileUrl, wakeLock }) {
+function release({ stream, fileUrl, wakeLock, buffer }) {
+  buffer?.splice(0).forEach((frame) => frame.image.close());
   stream?.getTracks().forEach((track) => track.stop());
   wakeLock?.release().catch(() => {});
   video.onerror = video.onloadeddata = null;
@@ -141,43 +154,130 @@ function startLive() {
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 async function cameraLoop(current) {
+  if (current.analyzer.judge) recordFrames(current);
   let lastTime = -1;
   while (run === current) {
     await nextFrame();
     if (run !== current || video.readyState < 2 || video.currentTime === lastTime) continue;
     lastTime = video.currentTime;
-    processFrame(current, performance.now());
+    const event = processFrame(current, performance.now());
+    if (event?.type === 'trigger') await reviewCamera(current, event.t);
+  }
+}
+
+// Le suivi en direct saute des images. On garde les dernières pour revoir le lancer en entier.
+async function recordFrames(current) {
+  let lastTime = -1;
+  while (run === current) {
+    await nextFrame();
+    if (current.reviewing || video.readyState < 2 || video.currentTime === lastTime) continue;
+    lastTime = video.currentTime;
+    const t = performance.now();
+    const image = await createImageBitmap(video, {
+      resizeWidth: Math.min(BUFFER_WIDTH, video.videoWidth),
+      resizeHeight: Math.round(Math.min(BUFFER_WIDTH, video.videoWidth) * video.videoHeight / video.videoWidth),
+    });
+    if (run !== current || current.reviewing) { image.close(); continue; }
+    current.buffer.push({ t, image });
+    while (current.buffer[0].t < t - REVIEW_BEFORE - 300) current.buffer.shift().image.close();
+  }
+}
+
+async function reviewCamera(current, t) {
+  current.reviewing = true;
+  const kept = current.buffer.splice(0);
+  try {
+    startReview();
+    const frames = [];
+    for (const frame of kept) {
+      if (run !== current) return;
+      if (frame.t < t - REVIEW_BEFORE) continue;
+      frames.push(look(current, frame.image, frame.t));
+      await nextFrame();
+    }
+    finishReview(current, frames);
+  } finally {
+    kept.forEach((frame) => frame.image.close());
+    current.reviewing = false;
   }
 }
 
 // Une vidéo est lue image par image : le résultat ne dépend pas de la vitesse de l'appareil.
+// Les temps de l'analyse sont réels : une vidéo au ralenti ×8 est lue 8 fois plus vite.
 async function fileLoop(current) {
-  for (let t = 0; run === current; t += FILE_STEP) {
+  const { speed } = current;
+  for (let t = 0; run === current; t += FILE_STEP * speed) {
     if (Number.isFinite(video.duration) && t >= video.duration) break;
-    await new Promise((resolve) => {
-      const done = () => { clearTimeout(timer); video.onseeked = null; resolve(); };
-      const timer = setTimeout(done, 3000);
-      video.onseeked = done;
-      video.currentTime = t;
-    });
+    await seek(t);
     if (run !== current || video.ended) break;
-    processFrame(current, t * 1000);
+    const event = processFrame(current, (t * 1000) / speed);
+    if (event?.type !== 'trigger') continue;
+    startReview();
+    const frames = [];
+    const from = Math.max(0, t - (REVIEW_BEFORE / 1000) * speed);
+    const to = Math.min(video.duration || t, t + (REVIEW_AFTER / 1000) * speed);
+    for (let u = from; u <= to; u += REVIEW_STEP) {
+      await seek(u);
+      if (run !== current) return;
+      frames.push(look(current, video, (u * 1000) / speed));
+    }
+    finishReview(current, frames);
   }
   if (run === current) stop();
+}
+
+function seek(t) {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); video.onseeked = null; resolve(); };
+    const timer = setTimeout(done, 3000);
+    video.onseeked = done;
+    video.currentTime = t;
+  });
+}
+
+const spread = (landmarks) =>
+  landmarks && toImageSpace(landmarks, video.videoWidth / video.videoHeight);
+
+/** Analyse une image du ralenti et l'affiche. */
+function look(current, image, t) {
+  const landmarks = detect(current.landmarker, image);
+  draw(landmarks, { activeFaults: [] }, image);
+  // Petite copie, pour montrer l'image clé dans le bilan.
+  const copy = Object.assign(document.createElement('canvas'), { width: 480, height: Math.round(480 * overlay.height / overlay.width) });
+  copy.getContext('2d').drawImage(overlay, 0, 0, copy.width, copy.height);
+  return { t, points: spread(landmarks), copy };
+}
+
+function startReview() {
+  $('live').classList.remove('good', 'bad');
+  $('message').textContent = 'Lancer repéré, je le revois…';
+}
+
+function finishReview(current, frames) {
+  const rep = current.analyzer.judge(frames);
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  if (!rep) {
+    flash(current, false, 'Geste mal vu, non compté');
+    if (current.source === 'camera') say('Geste mal vu');
+    return;
+  }
+  rep.keyframe = frames.reduce((best, f) =>
+    (Math.abs(f.t - rep.armedMs) < Math.abs(best.t - rep.armedMs) ? f : best)).copy;
+  onEvent(current, { type: 'rep', rep });
 }
 
 function processFrame(current, t) {
   current.firstT ??= t;
   current.lastT = t;
   const landmarks = detect(current.landmarker, video);
-  const points = landmarks && toImageSpace(landmarks, video.videoWidth / video.videoHeight);
-  const state = current.analyzer.update(points, t);
+  const state = current.analyzer.update(spread(landmarks), t);
   draw(landmarks, state);
-  if (state.event) onEvent(current, state.event);
+  if (state.event && state.event.type !== 'trigger') onEvent(current, state.event);
   if (performance.now() > current.flashUntil) {
     $('live').classList.remove('good', 'bad');
     $('message').textContent = state.hint ?? (state.phase === 'search' ? 'Tiens la position…' : '');
   }
+  return state.event;
 }
 
 function flash(current, good, text) {
@@ -200,21 +300,22 @@ function onEvent(current, event) {
   if (live) beep(rep.valid);
   if (!rep.valid) {
     const rejected = current.analyzer.reps.length - count;
-    $('rejected').textContent = `${rejected} refusée${rejected > 1 ? 's' : ''}`;
+    $('rejected').textContent = `${rejected} ${agree('refusé', rejected)}`;
     flash(current, false, rep.faults.map((f) => f.label).join(' + '));
     if (live) say(rep.faults[0].say);
     return;
   }
   const reached = count >= current.goal && !current.celebrated;
   current.celebrated ||= reached;
-  flash(current, true, reached ? 'Objectif atteint !' : 'Validée');
+  flash(current, true, reached ? 'Objectif atteint !' : capital(agree('validé')));
   if (live) say(reached ? `${count}. Objectif atteint !` : String(count));
 }
 
-function draw(landmarks, state) {
+function draw(landmarks, state, image) {
   const { videoWidth: w, videoHeight: h } = video;
   if (overlay.width !== w || overlay.height !== h) Object.assign(overlay, { width: w, height: h });
   ctx.clearRect(0, 0, w, h);
+  if (image) ctx.drawImage(image, 0, 0, w, h);
   if (!landmarks) return;
   const colour = state.hint ? '#f1f5ea' : state.activeFaults.length ? '#ff6b4a' : '#c8f04b';
   ctx.strokeStyle = ctx.fillStyle = colour;
@@ -239,29 +340,32 @@ function stop() {
     level: current.level,
     goal: current.goal,
     source: current.source,
+    equipment: current.equipment,
     reps: current.analyzer.reps,
     durationMs: current.lastT - (current.firstT ?? current.lastT),
   });
   if (session.reps.length) saveSession(session);
-  renderSummary();
+  renderSummary(current.analyzer.reps);
 }
 
 // --- Bilan -----------------------------------------------------------------
 
-function renderSummary() {
+function renderSummary(details) {
   const { valid, rejected, goal, completed, reps } = session;
   $('verdict').textContent = completed ? 'Séance validée' : 'Séance non validée';
   $('verdict').className = completed ? 'good' : '';
   $('verdict-detail').textContent = reps.length
-    ? `${valid} ${exercise.unit} validées sur un objectif de ${goal}, ${rejected} refusée${rejected > 1 ? 's' : ''}.`
-    : 'Aucune répétition détectée. Vérifie que tu es de profil et que ton corps entier est visible.';
+    ? `${valid} ${valid > 1 ? exercise.unit : exercise.unit.replace(/s$/, '')} ${agree('validé', valid)} sur un objectif de ${goal}, ${rejected} ${agree('refusé', rejected)}.`
+    : 'Rien n’a été détecté. Vérifie que tu es de profil et que ton corps entier est visible.';
   const totals = new Map();
   for (const label of reps.flatMap((r) => r.faults)) totals.set(label, (totals.get(label) ?? 0) + 1);
   fill($('fault-summary'), [...totals].sort((a, b) => b[1] - a[1]).map(([label, n]) => `${label} : ${n} fois`));
-  fill($('rep-list'), reps.map((r) => [
+  fill($('rep-list'), reps.map((r, i) => [
     tag('b', r.n),
-    tag('span', r.valid ? 'Validée' : r.faults.join(' + '), r.valid ? 'ok' : 'ko'),
-    tag('small', `${r.minAngle}° · ${(r.durationMs / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s`),
+    tag('span', r.valid ? capital(agree('validé')) : r.faults.join(' + '), r.valid ? 'ok' : 'ko'),
+tag('small', exercise.detail(r)),
+    ...(details[i].keyframe ? [details[i].keyframe] : []),
+    ...(r.unknown?.length ? [tag('span', `Non mesuré : ${r.unknown.join(', ')}`, 'note')] : []),
   ]));
   $('rep-list').previousElementSibling.hidden = reps.length === 0;
   $('share').hidden = !navigator.share;
@@ -271,14 +375,14 @@ function renderSummary() {
 
 $('share').addEventListener('click', async () => {
   try {
-    await navigator.share({ text: toPrompt(session) });
+    await navigator.share({ text: toPrompt(session, exercise.aiNote) });
   } catch (error) {
     if (error.name !== 'AbortError') $('share-status').textContent = 'Partage impossible, utilise « Copier le bilan ».';
   }
 });
 $('copy').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(toPrompt(session));
+    await navigator.clipboard.writeText(toPrompt(session, exercise.aiNote));
     $('share-status').textContent = 'Bilan copié, colle-le dans ton IA.';
   } catch {
     $('share-status').textContent = 'La copie a été bloquée par le navigateur.';
@@ -305,6 +409,7 @@ $('exercise-field').hidden = exercises.length < 2;
 $('exercise').append(...exercises.map((e) => new Option(e.name, e.id)));
 $('exercise').addEventListener('change', () => {
   exercise = exercises.find((e) => e.id === $('exercise').value);
+  $('goal').value = exercise.goal;
   renderHome();
 });
 renderHome();

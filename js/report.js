@@ -16,7 +16,7 @@ export function saveSession(session) {
   }
 }
 
-export function buildSession({ exercise, level, goal, reps, durationMs, source }) {
+export function buildSession({ exercise, level, goal, reps, durationMs, source, equipment }) {
   const valid = reps.filter((r) => r.valid).length;
   return {
     version: 1,
@@ -26,17 +26,18 @@ export function buildSession({ exercise, level, goal, reps, durationMs, source }
     level,
     goal,
     source,
+    ...(equipment && { equipment }),
     valid,
     rejected: reps.length - valid,
     completed: valid >= goal,
     durationMs: Math.round(durationMs),
-    reps: reps.map(({ faults, ...rep }) => ({ ...rep, faults: faults.map((f) => f.label) })),
+    reps: reps.map(({ faults, keyframe, ...rep }) => ({ ...rep, faults: faults.map((f) => f.label) })),
   };
 }
 
 /** Texte prêt à coller dans une IA. */
-export const toPrompt = (session) => `Tu es coach sportif. Voici une séance mesurée automatiquement par caméra.
-Dis si la séance est validée (objectif : ${session.goal} répétitions correctes), puis donne les deux corrections les plus utiles.
-"minAngle" est l'angle minimal atteint, en degrés (coude pour les pompes). "faults" liste les raisons de refus.
+export const toPrompt = (session, note) => `Tu es coach sportif. Voici une séance mesurée automatiquement par caméra.
+Dis si la séance est validée (objectif : ${session.goal} exécutions correctes), puis donne les deux corrections les plus utiles.
+${note} "faults" liste les raisons de refus.
 
 ${JSON.stringify(session, null, 2)}`;

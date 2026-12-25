@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10140f">
-  <title>MyCoach : seules les vraies pompes comptent</title>
-  <meta name="description" content="Pose ton téléphone, fais tes pompes : seules les répétitions correctes sont comptées.">
+  <title>MyCoach : seuls les gestes justes comptent</title>
+  <meta name="description" content="Pose ton téléphone : il compte tes pompes, tes squats et tes lancers de javelot, seulement quand le geste est correct.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c8f04b'/><path d='M8 17l5 5L24 10' fill='none' stroke='%2310140f' stroke-width='4'/></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <main id="home" class="screen">
-    <h1>Seules les vraies <span id="exercise-name">pompes</span> comptent.</h1>
+    <h1><span id="exercise-intro">Seules les vraies</span> <span id="exercise-name">pompes</span> comptent.</h1>
     <ol id="setup"></ol>
 
     <form id="options">
@@ -24,6 +24,13 @@
           <option value="strict">Stricte</option>
         </select>
       </label>
+      <label id="equipment-field">Matériel
+        <select id="equipment">
+          <option value="à vide">Aucun, geste à vide</option>
+          <option value="balle ou vortex">Balle ou vortex</option>
+          <option value="javelot">Javelot</option>
+        </select>
+      </label>
       <label>Caméra
         <select id="facing">
           <option value="user">Avant</option>
@@ -32,6 +39,13 @@
       </label>
       <label class="check"><input id="sound" type="checkbox" checked> Compter à voix haute</label>
       <button class="primary" type="submit">Démarrer la caméra</button>
+      <label id="slow-field">Vidéo filmée
+        <select id="slow">
+          <option value="1">En vitesse normale</option>
+          <option value="4">Au ralenti ×4 (120 i/s)</option>
+          <option value="8">Au ralenti ×8 (240 i/s)</option>
+        </select>
+      </label>
       <button id="pick-file" type="button">Analyser une vidéo</button>
       <input id="file" type="file" accept="video/*" hidden>
     </form>
@@ -61,7 +75,7 @@
     <h1 id="verdict"></h1>
     <p id="verdict-detail"></p>
     <ul id="fault-summary"></ul>
-    <h2>Répétition par répétition</h2>
+    <h2>Le détail</h2>
     <ol id="rep-list"></ol>
     <div class="actions">
       <button id="again" class="primary" type="button">Nouvelle séance</button>

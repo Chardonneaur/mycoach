@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import pushup from '../js/exercises/pushup.js';
-import { createRepAnalyzer } from '../js/rep-engine.js';
 
 const blank = () => Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
 
 function replay(name, level) {
   const frames = JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url)));
-  const analyzer = createRepAnalyzer(pushup.build(level));
+  const analyzer = pushup.createAnalyzer(level);
   for (const [t, joints] of frames) {
     const points = joints && blank();
     joints?.forEach(([i, x, y, visibility]) => { points[i] = { x, y, visibility }; });
@@ -41,7 +40,7 @@ function body(elbow, { hip = 0, kneeDrop = 0, standing = false } = {}) {
 }
 
 /** Joue une suite d'angles de coude, `ms` entre chaque, à 20 images par seconde. */
-function perform(angles, options, ms = 1000, analyzer = createRepAnalyzer(pushup.build())) {
+function perform(angles, options, ms = 1000, analyzer = pushup.createAnalyzer()) {
   let t = 0;
   const step = (angle) => { analyzer.update(body(angle, options), t); t += 50; };
   for (let i = 0; i < 20; i++) step(angles[0]);
@@ -64,7 +63,7 @@ for (const level of ['easy', 'standard', 'strict']) {
 test('pompes complètes', () => assert.deepEqual(faults(perform([170, 75, 170, 75, 170])), ['ok', 'ok']));
 test('pas assez bas', () => assert.deepEqual(faults(perform([170, 112, 170])), ['depth']));
 test('la profondeur exigée dépend du niveau', () => {
-  const at = (level) => faults(perform([170, 100, 170], {}, 1000, createRepAnalyzer(pushup.build(level))));
+  const at = (level) => faults(perform([170, 100, 170], {}, 1000, pushup.createAnalyzer(level)));
   assert.deepEqual([at('easy'), at('strict')], [['ok'], ['depth']]);
 });
 test('bras pas tendus en haut', () => {

@@ -1,3 +1,4 @@
+import { createRepAnalyzer } from '../rep-engine.js';
 import { angle, belowLine, bestSide, distance, incline, sideJoints } from '../geometry.js';
 
 // bottom : flexion maximale du coude pour valider la profondeur.
@@ -40,7 +41,11 @@ function positionHint(m) {
 export default {
   id: 'pushup',
   name: 'Pompes',
+  title: 'pompes',
   unit: 'pompes',
+  feminine: true,
+  goal: 10,
+  people: 1,
   levels: LEVELS,
   setup: [
     'Pose le téléphone au sol ou sur un support bas, à 2 ou 3 mètres, à l’horizontale.',
@@ -54,23 +59,28 @@ export default {
     'Garder les genoux décollés et les jambes tendues',
   ],
 
-  build(level = 'standard') {
-    const { bottom, hips } = LEVELS[level];
-    return {
-      measure,
-      positionHint,
-      primary: (m) => m.elbow,
-      // Sur vidéo réelle, des bras tendus sont mesurés entre 151 et 160°.
-      limits: { top: 145, start: 130, bottom, ignore: 122 },
-      notVisibleHint: 'Je ne vois pas ton corps en entier',
-      startHint: 'Tends les bras pour démarrer',
-      depthFault: { id: 'depth', label: 'Pas assez bas', say: 'Descends plus bas' },
-      extensionFault: { id: 'extension', label: 'Bras pas tendus en haut', say: 'Tends les bras' },
-      checks: [
-        { id: 'knees', label: 'Genoux pliés ou au sol', say: 'Tends les jambes', minMs: 250, test: (m) => m.knee < 140 },
-        { id: 'sag', label: 'Bassin qui tombe', say: 'Remonte le bassin', minMs: 250, test: (m) => m.knee >= 140 && m.hips > hips },
-        { id: 'pike', label: 'Fesses trop hautes', say: 'Baisse les fesses', minMs: 250, test: (m) => m.knee >= 140 && m.hips < -hips },
-      ],
-    };
-  },
+  aiNote: '"minAngle" est l’angle minimal du coude, en degrés.',
+  detail: (rep) => `${rep.minAngle}° · ${(rep.durationMs / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s`,
+
+  createAnalyzer: (level) => createRepAnalyzer(pushupSpec(level)),
 };
+
+function pushupSpec(level = 'standard') {
+  const { bottom, hips } = LEVELS[level];
+  return {
+    measure,
+    positionHint,
+    primary: (m) => m.elbow,
+    // Sur vidéo réelle, des bras tendus sont mesurés entre 151 et 160°.
+    limits: { top: 145, start: 130, bottom, ignore: 122 },
+    notVisibleHint: 'Je ne vois pas ton corps en entier',
+    startHint: 'Tends les bras pour démarrer',
+    depthFault: { id: 'depth', label: 'Pas assez bas', say: 'Descends plus bas' },
+    extensionFault: { id: 'extension', label: 'Bras pas tendus en haut', say: 'Tends les bras' },
+    checks: [
+      { id: 'knees', label: 'Genoux pliés ou au sol', say: 'Tends les jambes', minMs: 250, test: (m) => m.knee < 140 },
+      { id: 'sag', label: 'Bassin qui tombe', say: 'Remonte le bassin', minMs: 250, test: (m) => m.knee >= 140 && m.hips > hips },
+      { id: 'pike', label: 'Fesses trop hautes', say: 'Baisse les fesses', minMs: 250, test: (m) => m.knee >= 140 && m.hips < -hips },
+    ],
+  };
+}

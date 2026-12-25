@@ -35,10 +35,19 @@ export function loadPose() {
   return ready;
 }
 
-/** Points normalisés de la personne détectée, ou null. */
-export function detect(landmarker, video) {
+/** 1 personne : suivi rapide. Davantage : plus lent, mais on n'est pas piégé par un passant. */
+export const setPeople = (landmarker, numPoses) => landmarker.setOptions({ numPoses });
+
+const height = (person) => {
+  const ys = person.map((p) => p.y);
+  return Math.max(...ys) - Math.min(...ys);
+};
+
+/** Points normalisés de la personne la plus grande à l'image, ou null. */
+export function detect(landmarker, image) {
   clock = Math.max(clock + 1, performance.now()); // MediaPipe exige un temps strictement croissant
-  return landmarker.detectForVideo(video, clock).landmarks[0] ?? null;
+  const people = landmarker.detectForVideo(image, clock).landmarks;
+  return people.reduce((best, p) => (!best || height(p) > height(best) ? p : best), null);
 }
 
 export const CONNECTIONS = PoseLandmarker.POSE_CONNECTIONS;
