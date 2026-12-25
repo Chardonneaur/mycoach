@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { exercises } from '../js/exercises/index.js';
 import { length, sample } from '../js/figure.js';
-import { distance } from '../js/geometry.js';
+import { angle, distance, incline } from '../js/geometry.js';
 
 /** Rejoue la démonstration `loops` fois devant le vrai moteur, en exigence stricte. */
 function judge({ demo, createAnalyzer }, fps, loops) {
@@ -44,3 +44,17 @@ for (const exercise of exercises) {
     }
   });
 }
+
+test('javelot : le lâcher montré correspond aux mesures publiées de lanceurs de niveau mondial', () => {
+  const { demo } = exercises.find((e) => e.id === 'javelin');
+  const release = demo.steps.find((s) => s.pose.hand[0] > 0.5).at;
+  const { pose } = sample(demo, release);
+  const p = demo.points(pose);
+  const within = (name, value, min, max) => assert.ok(value >= min && value <= max, `${name} : ${value.toFixed(0)}°`);
+  within('coude', angle(p[12], p[14], p[16]), 151, 160);
+  within('buste / horizontale', incline(p[12], p[24]), 52, 68);
+  within('bras', incline(p[12], p[14]), 25, 65);
+  within('avant-bras', incline(p[14], p[16]), 38, 73);
+  within('genou avant', angle(p[23], p[25], p[27]), 137, 190);
+  within('javelot', pose.tilt, 25, 51);
+});

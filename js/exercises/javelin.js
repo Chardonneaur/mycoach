@@ -34,28 +34,37 @@ function evaluate({ frames, armedT, releaseT }) {
   };
 }
 
-// Durées réelles, jouées au ralenti. `hand` et `other` : mains par rapport aux épaules,
-// en longueurs de buste ; `front` et `rear` : chevilles ; `lean` : buste vers l'arrière.
-const RELEASE = 1280;
-const armed = { hand: [-1.12, 0], other: [0.85, 0.1], heel: 0 };
+// Durées réelles, jouées au ralenti. `hand` et `other` : mains par rapport aux épaules, en
+// longueurs de buste ; `front` et `rear` : chevilles ; `lean` : buste vers l'arrière ;
+// `tilt` : pente du javelot. Repères chiffrés, lanceurs de niveau mondial :
+//   - lâcher : coude 151-160°, buste penché d'environ 30° vers l'avant, bras à 40° et
+//     avant-bras à 55° au-dessus de l'horizontale, javelot à 35-40° ;
+//   - genou arrière vers 120° à sa pose, genou avant 158-178° à la sienne ;
+//   - 100 à 140 ms entre la pose du pied avant et le lâcher, puis rattrapage sur l'autre jambe.
+// Sources : Campos et al. (New Studies in Athletics, 2004), rapport biomécanique IAAF Londres
+// 2017 (javelot femmes), D. Poppe (AEIFA, d'après Jonath et al.).
+const RELEASE = 790;
+const back = { hand: [-1.1, -0.12], other: [0.9, 0.15], tilt: 22, toes: 0 };
 const demo = {
-  view: [-1.75, 1.95, -2.15],
-  speed: 0.25,
+  view: [-2.15, 2.15, -2.2],
+  speed: 0.15,
   cut: true,
-  still: 850,
+  still: 670,
   steps: [
-    { at: 0, say: 'Bras allongé derrière, buste en arrière', pose: { ...armed, hip: [0, -0.86], lean: 14, front: [0.2, -0.12], rear: [-0.2, -0.08] } },
-    { at: 500, say: 'Pose le pied avant loin devant', pose: { ...armed, hip: [0, -0.86], lean: 16, front: [0.25, -0.18], rear: [-0.2, -0.08] } },
-    { at: 750, say: 'La jambe avant reste tendue et bloque', pose: { ...armed, hip: [0.18, -0.794], lean: 14, front: [0.62, -0.08], rear: [-0.2, -0.08] } },
-    { at: 1150, say: 'La main passe au-dessus de la tête', pose: { ...armed, hip: [0.22, -0.818], lean: 12, front: [0.62, -0.08], rear: [-0.2, -0.1], heel: 20 } },
-    { at: 1200, linear: true, pose: { hand: [-0.5, 0.75], other: [0.6, -0.1], hip: [0.25, -0.833], lean: 2, front: [0.62, -0.08], rear: [-0.19, -0.12], heel: 30 } },
-    { at: 1240, linear: true, pose: { hand: [0.15, 1.02], other: [0.45, -0.3], hip: [0.28, -0.847], lean: -5, front: [0.62, -0.08], rear: [-0.18, -0.14], heel: 40 } },
-    { at: RELEASE, linear: true, pose: { hand: [0.8, 0.7], other: [0.3, -0.45], hip: [0.3, -0.854], lean: -12, front: [0.62, -0.08], rear: [-0.17, -0.15], heel: 45 } },
-    { at: 1500, linear: true, say: 'Termine le geste sur la jambe avant', pose: { hand: [0.75, -0.5], other: [0.25, -0.5], hip: [0.36, -0.877], lean: -24, front: [0.62, -0.08], rear: [-0.05, -0.18], heel: 50 } },
-    { at: 2100, pose: { hand: [0.5, -0.8], other: [0.2, -0.6], hip: [0.4, -0.888], lean: -18, front: [0.62, -0.08], rear: [0.05, -0.18], heel: 50 } },
+    { at: 0, say: 'Bras allongé derrière, buste en arrière', pose: { ...back, hip: [-1.05, -0.85], lean: 12, front: [-1.25, -0.08], rear: [-0.8, -0.3], heel: 0 } },
+    { at: 150, pose: { ...back, hip: [-1.03, -0.85], lean: 13, front: [-1.25, -0.08], rear: [-0.76, -0.32], heel: 0 } },
+    { at: 300, linear: true, pose: { ...back, hip: [-0.78, -0.88], lean: 19, front: [-0.95, -0.3], rear: [-0.48, -0.25], heel: 0 } },
+    { at: 450, linear: true, say: 'Pose vite le pied avant, jambe tendue', pose: { ...back, hip: [-0.5, -0.79], lean: 24, front: [-0.12, -0.32], rear: [-0.35, -0.08], heel: 0 } },
+    { at: 670, linear: true, say: 'Coude haut, puis bras tendu au lâcher', pose: { ...back, other: [0.8, 0], tilt: 26, hip: [0.1, -0.735], lean: 16, front: [0.62, -0.09], rear: [-0.33, -0.12], heel: 25, toes: -15 } },
+    { at: 730, linear: true, pose: { hand: [-0.75, 0.55], other: [0.55, -0.25], tilt: 33, toes: 0, hip: [0.22, -0.79], lean: 1, front: [0.62, -0.08], rear: [-0.24, -0.14], heel: 40 } },
+    { at: 762, linear: true, pose: { hand: [0, 0.98], other: [0.4, -0.4], tilt: 35, toes: 0, hip: [0.29, -0.83], lean: -14, front: [0.62, -0.08], rear: [-0.15, -0.15], heel: 45 } },
+    { at: RELEASE, linear: true, pose: { hand: [0.76, 0.82], other: [0.3, -0.45], tilt: 36, toes: 0, hip: [0.36, -0.87], lean: -28, front: [0.62, -0.08], rear: [-0.05, -0.16], heel: 50 } },
+    { at: 930, linear: true, say: 'Rattrape-toi sur l’autre jambe', pose: { hand: [0.75, -0.4], other: [0.2, -0.5], tilt: 36, toes: 0, hip: [0.6, -0.885], lean: -32, front: [0.62, -0.08], rear: [0.42, -0.32], heel: 40 } },
+    { at: 1130, linear: true, pose: { hand: [0.55, -0.85], other: [0, -0.7], tilt: 36, toes: 40, hip: [1, -0.77], lean: -34, front: [0.68, -0.18], rear: [1.25, -0.08], heel: 0 } },
+    { at: 1350, pose: { hand: [0.55, -0.85], other: [0, -0.8], tilt: 36, toes: 55, hip: [1.12, -0.78], lean: -26, front: [0.8, -0.3], rear: [1.25, -0.08], heel: 0 } },
   ],
   ...(() => {
-    const parts = ({ hip: [x, y], lean, hand, other, front, rear, heel }) => {
+    const parts = ({ hip: [x, y], lean, hand, other, front, rear, heel, toes }) => {
       const hip = { x, y };
       const angle = lean * Math.PI / 180;
       const shoulder = { x: x - BODY.torso * Math.sin(angle), y: y - BODY.torso * Math.cos(angle) };
@@ -64,7 +73,7 @@ const demo = {
         hip,
         shoulder,
         near: { hand: from(hand), ankle: { x: rear[0], y: rear[1] }, foot: heel },
-        far: { hand: from(other), ankle: { x: front[0], y: front[1] } },
+        far: { hand: from(other), ankle: { x: front[0], y: front[1] }, foot: toes },
       };
     };
     return {
@@ -73,8 +82,8 @@ const demo = {
       prop(pose, t) {
         const { hand } = parts(pose).near;
         const released = parts(sample(demo, RELEASE).pose).near.hand;
-        const flight = Math.max(0, t - RELEASE) * 0.011;
-        const slope = 32 * Math.PI / 180;
+        const flight = Math.max(0, t - RELEASE) * 0.02;
+        const slope = pose.tilt * Math.PI / 180;
         const [ux, uy] = [Math.cos(slope), -Math.sin(slope)];
         const grip = t <= RELEASE ? hand : { x: released.x + ux * flight, y: released.y + uy * flight };
         return [-1.05, 0.95].map((d) => ({ x: grip.x + ux * d, y: grip.y + uy * d }));
