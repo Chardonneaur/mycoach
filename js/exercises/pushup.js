@@ -1,4 +1,5 @@
 import { createRepAnalyzer } from '../rep-engine.js';
+import { BODY, figure } from '../figure.js';
 import { angle, belowLine, bestSide, distance, incline, sideJoints } from '../geometry.js';
 
 // bottom : flexion maximale du coude pour valider la profondeur.
@@ -38,6 +39,28 @@ function positionHint(m) {
   return null;
 }
 
+// Le corps pivote autour des pieds : `height` est la hauteur des épaules.
+const demo = {
+  view: [-0.6, 1.75, -1.15],
+  still: 1500,
+  steps: [
+    { at: 0, say: 'Bras tendus, corps bien droit', pose: { height: 0.597 } },
+    { at: 900, say: 'Descends jusqu’à plier les coudes à 90°', pose: { height: 0.597 } },
+    { at: 2000, say: 'Le corps reste droit, fesses alignées', pose: { height: 0.31 } },
+    { at: 2400, say: 'Remonte jusqu’à tendre les bras', pose: { height: 0.31 } },
+    { at: 3400, pose: { height: 0.597 } },
+  ],
+  points({ height }) {
+    const ankle = { x: 1.27, y: -0.165 };
+    const body = BODY.torso + BODY.leg[0] + BODY.leg[1] - 0.0002;
+    const rise = height + ankle.y;
+    const run = Math.sqrt(body ** 2 - rise ** 2);
+    const at = (d) => ({ x: ankle.x - run * (d / body), y: ankle.y - rise * (d / body) });
+    const limb = { hand: { x: 0, y: -0.03 }, ankle, foot: 75 };
+    return figure({ hip: at(body - BODY.torso), shoulder: at(body), near: limb, far: { ...limb, shift: 0.04 }, facing: -1 });
+  },
+};
+
 export default {
   id: 'pushup',
   name: 'Pompes',
@@ -47,6 +70,7 @@ export default {
   goal: 10,
   people: 1,
   levels: LEVELS,
+  demo,
   setup: [
     'Pose le téléphone au sol ou sur un support bas, à 2 ou 3 mètres, à l’horizontale.',
     'Place-toi de profil, le corps entier dans l’image, des mains aux pieds.',

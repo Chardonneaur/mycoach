@@ -24,6 +24,10 @@ main {
 h1 { font-size: clamp(2.1rem, 9vw, 3.2rem); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 1.5rem; text-wrap: balance; }
 #exercise-name { color: var(--good); text-transform: lowercase; }
 h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+#demo { margin: 0 0 1.5rem; background: var(--surface); border-radius: 0.6rem; overflow: hidden; display: grid; grid-template-columns: 1fr auto; align-items: center; }
+#demo canvas { grid-column: 1 / -1; width: 100%; aspect-ratio: 16 / 9; display: block; }
+#demo figcaption { padding: 0.6rem 0 0.6rem 1rem; min-height: 4.2rem; display: flex; align-items: center; font-weight: 600; }
+#demo button { width: auto; margin: 0 0.6rem; }
 ol, ul { padding-left: 1.3rem; }
 li { margin: 0.35rem 0; }
 form { display: grid; gap: 0.75rem; margin: 1.5rem 0 1rem; }

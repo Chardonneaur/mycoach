@@ -1,4 +1,5 @@
 import { createRepAnalyzer } from '../rep-engine.js';
+import { BODY, figure } from '../figure.js';
 import { distance, incline } from '../geometry.js';
 
 // bottom : inclinaison maximale des cuisses en bas (90 = debout, 0 = à l'horizontale).
@@ -60,6 +61,31 @@ function positionHint(m) {
   return null;
 }
 
+const demo = {
+  view: [-1.1, 1.1, -1.95],
+  still: 2200,
+  steps: [
+    { at: 0, say: 'Debout, jambes tendues', pose: { thigh: 88, shin: 88, trunk: 88, reach: 0 } },
+    { at: 900, say: 'Descends, fesses en arrière, buste redressé', pose: { thigh: 88, shin: 88, trunk: 88, reach: 0 } },
+    { at: 2200, say: 'Cuisses à l’horizontale, talons au sol', pose: { thigh: -4, shin: 62, trunk: 60, reach: 1 } },
+    { at: 2800, say: 'Remonte jusqu’à tendre les jambes', pose: { thigh: -4, shin: 62, trunk: 60, reach: 1 } },
+    { at: 4000, pose: { thigh: 88, shin: 88, trunk: 88, reach: 0 } },
+  ],
+  points({ thigh, shin, trunk, reach }) {
+    const RAD = Math.PI / 180;
+    const go = (p, length, deg, way) => ({
+      x: p.x + way * length * Math.cos(deg * RAD), y: p.y - length * Math.sin(deg * RAD),
+    });
+    const ankle = { x: 0, y: -0.08 };
+    const knee = go(ankle, BODY.leg[1], shin, 1);
+    const hip = go(knee, BODY.leg[0], thigh, -1);
+    const shoulder = go(hip, BODY.torso, trunk, 1);
+    // Les bras montent devant pour équilibrer.
+    const hand = go(shoulder, 0.55, -85 + 85 * reach, 1);
+    return figure({ hip, shoulder, near: { hand, ankle }, far: { hand, ankle, shift: 0.05 } });
+  },
+};
+
 export default {
   id: 'squat',
   name: 'Squats',
@@ -69,6 +95,7 @@ export default {
   goal: 10,
   people: 1,
   levels: LEVELS,
+  demo,
   setup: [
     'Pose le téléphone à la verticale, à hauteur de genou ou de hanche, à 2 ou 3 mètres, bien immobile.',
     'Place-toi de profil, le corps entier dans l’image, pieds compris.',

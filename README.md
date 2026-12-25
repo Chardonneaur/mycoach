@@ -16,6 +16,8 @@ La caméra exige HTTPS, sauf sur `localhost`. En cas de problème de détection 
 1. Créer `js/exercises/<nom>.js` sur le modèle de `pushup.js` : mesures, position attendue, seuils, fautes.
 2. L'ajouter dans `js/exercises/index.js`.
 
+La clé `demo` décrit l'animation de démonstration : des étapes, dessinées par `js/demo.js`. Le test `tests/demo.test.js` vérifie que le geste montré est validé en exigence stricte.
+
 `js/rep-engine.js` s'occupe du comptage et des refus. 
 
 Pour les squats, la profondeur est l'inclinaison moyenne des deux cuisses. Les genoux qui rentrent et l'arrondi du dos ne se voient pas de profil : ils ne sont pas jugés.

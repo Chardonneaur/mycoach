@@ -1,3 +1,4 @@
+import { createDemo } from './demo.js';
 import { exercises } from './exercises/index.js';
 import { beep, say, unlockSound } from './feedback.js';
 import { toImageSpace } from './geometry.js';
@@ -13,6 +14,8 @@ const REVIEW_STEP = 1 / 30;   // idem pour revoir un lancer
 const REVIEW_BEFORE = 1600;   // ms revues avant et après la détection d'un lancer
 const REVIEW_AFTER = 100;
 const BUFFER_WIDTH = 640;
+
+const demo = createDemo({ canvas: $('demo-canvas'), caption: $('demo-caption'), button: $('demo-toggle') });
 
 let exercise = exercises[0];
 let run = null;      // séance en cours
@@ -48,6 +51,7 @@ function renderHome() {
     return `${s.exerciseName}, ${day} : ${s.valid} sur ${s.goal}${s.completed ? ', objectif atteint' : ''}`;
   }));
   show('home');
+  demo.show(exercise);
 }
 
 const cameraError = (error) => ({
@@ -141,6 +145,7 @@ function startLive() {
   $('rejected').textContent = '';
   $('message').textContent = '';
   $('live').className = `screen ${current.stream && $('facing').value === 'user' ? 'mirror' : ''}`;
+  demo.stop();
   show('live');
   keepAwake(current);
   (current.stream ? cameraLoop(current) : fileLoop(current)).catch((error) => {
