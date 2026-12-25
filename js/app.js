@@ -1,3 +1,4 @@
+import { cameraId, cameraName, fillCameras, isMirrored, listCameras, openCamera, saveCamera, savedCamera } from './camera.js';
 import { createDemo } from './demo.js';
 import { exercises } from './exercises/index.js';
 import { beep, say, unlockSound } from './feedback.js';
@@ -75,12 +76,10 @@ async function begin(file) {
       await openFile(fileUrl);
     } else {
       if (!navigator.mediaDevices) throw new Error('la caméra exige une page en HTTPS.');
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: $('facing').value, width: { ideal: 1280 }, height: { ideal: 720 } },
-      });
+      stream = await openCamera($('facing').value);
       video.srcObject = stream;
       await video.play();
+      fillCameras($('facing')); // les noms sont maintenant connus
     }
     const landmarker = await loadPose();
     await setPeople(landmarker, exercise.people);
@@ -144,7 +143,8 @@ function startLive() {
   $('goal-live').textContent = current.goal;
   $('rejected').textContent = '';
   $('message').textContent = '';
-  $('live').className = `screen ${current.stream && $('facing').value === 'user' ? 'mirror' : ''}`;
+  $('live').className = `screen ${current.stream && isMirrored(current.stream) ? 'mirror' : ''}`;
+  offerSwitch(current);
   demo.stop();
   show('live');
   keepAwake(current);
@@ -154,6 +154,56 @@ function startLive() {
     stop();
     $('verdict-detail').textContent = `Analyse interrompue : ${error.message}`;
   });
+}
+
+// --- Changement de caméra, tant qu'aucune répétition n'est comptée ---------
+
+async function offerSwitch(current) {
+  $('switch-camera').hidden = true;
+  if (!current.stream) return;
+  const cameras = await listCameras();
+  if (run === current && !current.analyzer.reps.length) $('switch-camera').hidden = cameras.length < 2;
+}
+
+async function switchCamera() {
+  const current = run;
+  if (!current?.stream || current.reviewing || current.analyzer.reps.length) return;
+  $('switch-camera').disabled = true;
+  try {
+    const cameras = await listCameras();
+    const from = cameras.findIndex((c) => c.deviceId === cameraId(current.stream));
+    // Une seule caméra à la fois : beaucoup de téléphones refusent d'en ouvrir deux.
+    current.stream.getTracks().forEach((track) => track.stop());
+    let opened = null, failure = null;
+    // On essaie les suivantes, et en dernier celle d'où l'on vient.
+    for (let i = 1; i <= cameras.length && !opened; i++) {
+      const { deviceId } = cameras[(from + i) % cameras.length];
+      try { opened = await openCamera(deviceId); } catch (error) { failure = error; }
+      if (run !== current) {
+        opened?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+    }
+    if (!opened) throw failure ?? new Error('aucune caméra disponible.');
+    current.stream = opened;
+    current.buffer.splice(0).forEach((frame) => frame.image.close());
+    current.analyzer = exercise.createAnalyzer(current.level); // le cadrage a changé
+    video.srcObject = opened;
+    await video.play();
+    if (run !== current) return;
+    $('live').classList.toggle('mirror', isMirrored(opened));
+    flash(current, true, cameraName(opened));
+    current.flashUntil += 1200;
+    saveCamera(cameraId(opened));
+    await fillCameras($('facing'), cameraId(opened));
+  } catch (error) {
+    console.error(error);
+    if (run !== current) return;
+    stop();
+    $('verdict-detail').textContent = cameraError(error);
+  } finally {
+    $('switch-camera').disabled = false;
+  }
 }
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -299,6 +349,7 @@ function onEvent(current, event) {
     if (live) say('C’est parti');
     return;
   }
+  $('switch-camera').hidden = true;
   const { rep } = event;
   const count = current.analyzer.validCount;
   $('count').textContent = count;
@@ -405,6 +456,12 @@ $('file').addEventListener('change', () => {
   if (file) begin(file);
 });
 $('stop').addEventListener('click', stop);
+$('switch-camera').addEventListener('click', switchCamera);
+$('facing').addEventListener('change', () => saveCamera($('facing').value));
+navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+  fillCameras($('facing'));
+  if (run) offerSwitch(run);
+});
 $('again').addEventListener('click', renderHome);
 document.addEventListener('visibilitychange', () => {
   if (run && document.visibilityState === 'visible') keepAwake(run);
@@ -418,3 +475,4 @@ $('exercise').addEventListener('change', () => {
   renderHome();
 });
 renderHome();
+fillCameras($('facing'), savedCamera());

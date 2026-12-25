@@ -93,13 +93,17 @@ summary { cursor: pointer; min-height: 2.75rem; display: list-item; padding: 0.6
   text-align: center;
 }
 .message:empty { display: none; }
-#stop {
+.controls {
   position: absolute;
+  z-index: 1;
   bottom: calc(1.25rem + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  width: 12rem;
+  left: 1.25rem;
+  right: 1.25rem;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
 }
+.controls button { width: auto; min-width: 9rem; }
 
 #verdict.good { color: var(--good); }
 #rep-list { list-style: none; padding: 0; }

@@ -38,7 +38,7 @@
       </label>
       <label>Caméra
         <select id="facing">
-          <option value="user">Avant</option>
+          <option value="user">Avant ou par défaut</option>
           <option value="environment">Arrière</option>
         </select>
       </label>
@@ -73,7 +73,10 @@
     <div class="counter"><span id="count">0</span><small>sur <span id="goal-live"></span></small></div>
     <p id="rejected" class="rejected"></p>
     <p id="message" class="message" aria-live="polite"></p>
-    <button id="stop" type="button">Terminer</button>
+    <div class="controls">
+      <button id="switch-camera" type="button" hidden>Changer de caméra</button>
+      <button id="stop" type="button">Terminer</button>
+    </div>
   </div>
 
   <main id="summary" class="screen" hidden>
