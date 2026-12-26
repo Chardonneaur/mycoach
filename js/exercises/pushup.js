@@ -69,6 +69,16 @@ export default {
   feminine: true,
   goal: 10,
   people: 1,
+  dose: { reprise: [2, 8], normal: [3, 12], avance: [4, 15], unit: 'reps', sides: false, rest: 60 },
+  coach: {
+    family: 'Haut du corps',
+    why: 'Bras et épaules toniques, avec un travail de gainage en prime.',
+    gear: 'aucun',
+    impact: 0,
+    easier: 'mains sur un banc',
+    harder: 'pieds surélevés',
+    avoid: 'douleur à l’épaule ou au poignet',
+  },
   levels: LEVELS,
   demo,
   setup: [

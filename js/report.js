@@ -16,6 +16,15 @@ export function saveSession(session) {
   }
 }
 
+/** Complète une séance déjà enregistrée, repérée par sa date. */
+export function updateSession(session) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(loadSessions().map((s) => (s.date === session.date ? session : s))));
+  } catch (error) {
+    console.warn('Séance non mise à jour', error);
+  }
+}
+
 export function buildSession({ exercise, level, goal, reps, durationMs, source, equipment }) {
   const valid = reps.filter((r) => r.valid).length;
   return {

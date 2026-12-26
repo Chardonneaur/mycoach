@@ -21,7 +21,8 @@ const verdict = (reps) => reps.map((r) => r.faults.map((f) => f.id).join('+') ||
 
 for (const exercise of exercises) {
   const { demo, name } = exercise;
-  test(`${name} : le geste montré est validé en exigence stricte`, () => {
+  if (!demo) continue;
+  if (exercise.createAnalyzer) test(`${name} : le geste montré est validé en exigence stricte`, () => {
     if (exercise.equipment) {
       assert.deepEqual(verdict(judge(exercise, 30, 1)), ['ok']);
       const [slow] = judge(exercise, 240, 1);

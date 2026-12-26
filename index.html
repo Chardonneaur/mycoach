@@ -5,14 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10140f">
   <title>MyCoach : seuls les gestes justes comptent</title>
-  <meta name="description" content="Pose ton téléphone : il compte tes pompes, tes squats et tes lancers de javelot, seulement quand le geste est correct.">
+  <meta name="description" content="Pose ton téléphone : il compte tes pompes, squats et lancers quand le geste est correct, et guide ton renforcement pour le 800 m.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c8f04b'/><path d='M8 17l5 5L24 10' fill='none' stroke='%2310140f' stroke-width='4'/></svg>">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <main id="home" class="screen">
-    <h1><span id="exercise-intro">Seules les vraies</span> <span id="exercise-name">pompes</span> comptent.</h1>
-    <figure id="demo">
+    <section id="today" hidden>
+      <h1>Ta séance du jour</h1>
+      <p id="today-error" class="error" role="alert"></p>
+      <ol id="today-list"></ol>
+      <p class="note">Avant de commencer : 5 à 10 minutes d’échauffement, footing léger ou marche rapide, puis mobilité des chevilles et des hanches.</p>
+      <label class="check"><input id="today-sound" type="checkbox" checked> Guider à voix haute</label>
+      <div class="actions">
+        <button id="today-start" class="primary" type="button">Commencer la séance</button>
+        <a href="./">Choisir un exercice moi-même</a>
+      </div>
+    </section>
+    <div id="chooser">
+    <h1><span id="exercise-intro">Seules les vraies</span> <span id="exercise-name">pompes</span> <span id="exercise-outro">comptent.</span></h1>
+    <p id="why"></p>
+    <figure id="demo" class="demo">
       <canvas id="demo-canvas" role="img"></canvas>
       <figcaption id="demo-caption"></figcaption>
       <button id="demo-toggle" type="button">Pause</button>
@@ -21,8 +34,11 @@
 
     <form id="options">
       <label id="exercise-field" hidden>Exercice <select id="exercise"></select></label>
-      <label>Objectif <input id="goal" type="number" inputmode="numeric" min="1" max="500" value="10" required></label>
-      <label>Exigence
+      <label class="guided-only">Séries <input id="sets" type="number" inputmode="numeric" min="1" max="10" value="3" required></label>
+      <label class="guided-only"><span id="amount-label">Répétitions</span> <input id="amount" type="number" inputmode="numeric" min="1" max="300" value="10" required></label>
+      <label class="guided-only">Repos (secondes) <input id="rest" type="number" inputmode="numeric" min="0" max="600" value="60" required></label>
+      <label class="camera-only">Objectif <input id="goal" type="number" inputmode="numeric" min="1" max="500" value="10" required></label>
+      <label class="camera-only">Exigence
         <select id="level">
           <option value="easy">Souple</option>
           <option value="standard" selected>Normale</option>
@@ -36,14 +52,14 @@
           <option value="javelot">Javelot</option>
         </select>
       </label>
-      <label>Caméra
+      <label class="camera-only">Caméra
         <select id="facing">
           <option value="user">Avant ou par défaut</option>
           <option value="environment">Arrière</option>
         </select>
       </label>
       <label class="check"><input id="sound" type="checkbox" checked> Compter à voix haute</label>
-      <button class="primary" type="submit">Démarrer la caméra</button>
+      <button id="submit" class="primary" type="submit">Démarrer la caméra</button>
       <label id="slow-field">Vidéo filmée
         <select id="slow">
           <option value="1">En vitesse normale</option>
@@ -51,18 +67,25 @@
           <option value="8">Au ralenti ×8 (240 i/s)</option>
         </select>
       </label>
-      <button id="pick-file" type="button">Analyser une vidéo</button>
+      <button id="pick-file" class="camera-only" type="button">Analyser une vidéo</button>
       <input id="file" type="file" accept="video/*" hidden>
     </form>
     <p id="error" role="alert"></p>
 
     <details>
-      <summary>Ce qui est vérifié</summary>
+      <summary id="rules-title">Ce qui est vérifié</summary>
       <ul id="rules"></ul>
     </details>
+    <section>
+      <h2>Séances de renforcement pour le 800 m</h2>
+      <ul id="templates"></ul>
+    </section>
+    </div>
     <section id="history" hidden>
       <h2>Dernières séances</h2>
       <ul id="history-list"></ul>
+      <button id="copy-history" type="button">Copier pour mon coach IA</button>
+      <p id="history-status" role="status"></p>
     </section>
     <p class="note">L’analyse se fait sur ton appareil. Aucune image n’est envoyée ni enregistrée.</p>
   </main>
@@ -79,10 +102,36 @@
     </div>
   </div>
 
+  <main id="guided" class="screen" hidden>
+    <p id="guided-plan" class="note"></p>
+    <h1 id="guided-title"></h1>
+    <p id="guided-status"></p>
+    <p class="guided-count"><span id="guided-value"></span> <small id="guided-unit"></small></p>
+    <div class="actions">
+      <button id="guided-next" class="primary" type="button"></button>
+      <button id="guided-skip" type="button">Passer cette série</button>
+    </div>
+    <figure id="guided-demo" class="demo">
+      <canvas id="guided-canvas" role="img"></canvas>
+      <figcaption id="guided-caption"></figcaption>
+      <button id="guided-toggle" type="button">Pause</button>
+    </figure>
+    <ul id="guided-cues"></ul>
+    <div class="actions">
+      <button id="guided-pain" type="button">J’ai mal : arrêter cet exercice</button>
+      <button id="guided-stop" type="button">Terminer la séance</button>
+    </div>
+  </main>
+
   <main id="summary" class="screen" hidden>
     <h1 id="verdict"></h1>
     <p id="verdict-detail"></p>
     <ul id="fault-summary"></ul>
+    <label id="effort-field">Effort ressenti
+      <select id="effort">
+        <option value="">À noter de 1 à 10</option>
+      </select>
+    </label>
     <h2>Le détail</h2>
     <ol id="rep-list"></ol>
     <div class="actions">

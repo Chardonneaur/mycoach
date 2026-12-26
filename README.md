@@ -1,6 +1,6 @@
 # MyCoach
 
-Pose ton téléphone : il compte tes pompes, tes squats et tes lancers de javelot, seulement quand le geste est correct.
+Pose ton téléphone : il compte tes pompes, tes squats et tes lancers de javelot, seulement quand le geste est correct. Il guide aussi le renforcement musculaire pour le 800 m : séries, chrono, repos et voix.
 
 L'analyse se fait dans le navigateur avec [MediaPipe Pose](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker). Aucune image n'est envoyée ni enregistrée.
 
@@ -21,6 +21,14 @@ La clé `demo` décrit l'animation de démonstration : des étapes, dessinées p
 `js/rep-engine.js` s'occupe du comptage et des refus. 
 
 Pour les squats, la profondeur est l'inclinaison moyenne des deux cuisses. Les genoux qui rentrent et l'arrondi du dos ne se voient pas de profil : ils ne sont pas jugés.
+
+## Renforcement guidé et coach IA
+
+Les exercices guidés sont dans `js/exercises/strength.js`. La caméra ne les juge pas : les séries sont déclarées par l'utilisateur.
+
+Un lien décrit une séance complète : `?seance=squat:3x10,plank:3x40r30` (séries x répétitions ou secondes, `r` = repos). `js/session.js` le lit et construit l'enchaînement.
+
+`coach.md` est le guide à donner à une IA pour qu'elle compose ces liens : règles de choix, catalogue, doses. Il est généré à partir des fiches : lancer `npm run coach` après toute modification, un test le vérifie. L'application étant publique, n'y mettre aucune donnée personnelle.
 
 ## Javelot
 

@@ -94,6 +94,16 @@ export default {
   feminine: false,
   goal: 10,
   people: 1,
+  dose: { reprise: [2, 8], normal: [3, 10], avance: [4, 6], unit: 'reps', sides: false, rest: 90 },
+  coach: {
+    family: 'Force des jambes',
+    why: 'La base de force des cuisses et des fessiers, à charger progressivement.',
+    gear: 'aucun ; haltères ou barre pour progresser',
+    impact: 0,
+    easier: 's’asseoir sur une chaise et se relever',
+    harder: 'haltères ou barre : à vide, il devient vite trop facile',
+    avoid: 'douleur au genou ou dans le bas du dos',
+  },
   levels: LEVELS,
   demo,
   setup: [

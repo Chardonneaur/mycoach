@@ -2,9 +2,11 @@ import { cameraId, cameraName, fillCameras, isMirrored, listCameras, openCamera,
 import { createDemo } from './demo.js';
 import { exercises } from './exercises/index.js';
 import { beep, say, unlockSound } from './feedback.js';
+import { startGuided } from './guided.js';
 import { toImageSpace } from './geometry.js';
 import { CONNECTIONS, detect, loadPose, setPeople } from './pose.js';
-import { buildSession, loadSessions, saveSession, toPrompt } from './report.js';
+import { buildSession, loadSessions, saveSession, toPrompt, updateSession } from './report.js';
+import { TEMPLATES, describe, estimate, guidedPrompt, guidedReport, parseSession } from './session.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -21,6 +23,7 @@ const demo = createDemo({ canvas: $('demo-canvas'), caption: $('demo-caption'), 
 let exercise = exercises[0];
 let run = null;      // séance en cours
 let session = null;  // dernier bilan
+let planned = null;  // séance reçue par le lien
 
 const fill = (list, items) => list.replaceChildren(...items.map((item) => {
   const li = document.createElement('li');
@@ -40,19 +43,62 @@ const show = (id) => {
 // --- Accueil ---------------------------------------------------------------
 
 function renderHome() {
-  $('exercise-intro').textContent = exercise.feminine ? 'Seules les vraies' : 'Seuls les vrais';
-  $('exercise-name').textContent = exercise.title;
+  const { guided } = exercise;
+  $('exercise-intro').textContent = guided ? '' : exercise.feminine ? 'Seules les vraies' : 'Seuls les vrais';
+  $('exercise-name').textContent = guided ? exercise.name : exercise.title;
+  $('exercise-outro').textContent = guided ? '' : 'comptent.';
+  $('why').textContent = exercise.coach?.why ?? '';
+  for (const field of document.querySelectorAll('.guided-only')) field.hidden = !guided;
+  for (const field of document.querySelectorAll('.camera-only')) field.hidden = guided;
+  $('submit').textContent = startLabel();
+  $('rules-title').textContent = guided ? 'Points à respecter' : 'Ce qui est vérifié';
   $('equipment-field').hidden = $('slow-field').hidden = !exercise.equipment;
   fill($('setup'), exercise.setup);
-  fill($('rules'), exercise.rules);
+  fill($('rules'), guided ? [
+    ...exercise.rules,
+    `Matériel : ${exercise.coach.gear}`,
+    `Plus facile : ${exercise.coach.easier}`,
+    `Plus dur : ${exercise.coach.harder}`,
+    `À éviter si : ${exercise.coach.avoid}`,
+  ] : exercise.rules);
   const past = loadSessions().slice(0, 5);
   $('history').hidden = past.length === 0;
   fill($('history-list'), past.map((s) => {
     const day = new Date(s.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     return `${s.exerciseName}, ${day} : ${s.valid} sur ${s.goal}${s.completed ? ', objectif atteint' : ''}`;
   }));
+  $('history-status').textContent = '';
+  $('today').hidden = !planned;
+  $('chooser').hidden = Boolean(planned);
   show('home');
-  demo.show(exercise);
+  $('demo').hidden = !exercise.demo;
+  if (exercise.demo && !planned) demo.show(exercise);
+  else demo.stop();
+}
+
+const startLabel = () => (exercise.guided ? 'Commencer' : 'Démarrer la caméra');
+
+/** Séance reçue par le lien ?seance=…, en général composée par l'IA. */
+function readPlan() {
+  const text = new URLSearchParams(location.search).get('seance');
+  if (!text) return null;
+  const { items, errors } = parseSession(text);
+  fill($('today-list'), items.map((item) => [tag('strong', item.exercise.name), ` : ${describe(item)}`]));
+  $('today-error').textContent = errors.length ? `Non reconnu, donc ignoré : ${errors.join(', ')}` : '';
+  $('today-start').hidden = !items.length;
+  if (items.length) $('today-start').textContent = `Commencer la séance (environ ${estimate(items)} min)`;
+  return items;
+}
+
+function runGuided(items, sound) {
+  unlockSound(sound);
+  demo.stop();
+  show('guided');
+  startGuided(items, (result) => {
+    session = guidedReport(result);
+    if (session.valid || result.pain.size) saveSession(session);
+    renderGuidedSummary();
+  });
 }
 
 const cameraError = (error) => ({
@@ -63,6 +109,10 @@ const cameraError = (error) => ({
 
 async function begin(file) {
   if (!$('options').reportValidity()) return;
+  if (exercise.guided) {
+    runGuided([{ exercise, sets: Number($('sets').value), amount: Number($('amount').value), rest: Number($('rest').value) }], $('sound').checked);
+    return;
+  }
   unlockSound($('sound').checked);
   $('error').textContent = '';
   const submit = $('options').querySelector('[type=submit]');
@@ -102,7 +152,7 @@ async function begin(file) {
     $('error').textContent = cameraError(error);
   } finally {
     submit.disabled = $('pick-file').disabled = false;
-    submit.textContent = 'Démarrer la caméra';
+    submit.textContent = startLabel();
   }
 }
 
@@ -406,7 +456,27 @@ function stop() {
 
 // --- Bilan -----------------------------------------------------------------
 
+function renderGuidedSummary() {
+  const { valid, goal, completed, items } = session;
+  $('verdict').textContent = completed ? 'Séance terminée' : 'Séance incomplète';
+  $('verdict').className = completed ? 'good' : '';
+  $('verdict-detail').textContent = `${valid} ${valid > 1 ? 'séries faites' : 'série faite'} sur ${goal}.`;
+  fill($('fault-summary'), items.filter((i) => i.stoppedByPain).map((i) =>
+    `${i.name} : arrêté sur douleur. Si elle persiste ou revient en courant, consulte.`));
+  fill($('rep-list'), items.map((i) => [
+    tag('span', i.name, i.setsDone === i.setsPlanned ? 'ok' : 'ko'),
+    tag('small', `${i.setsDone} sur ${i.setsPlanned} séries`),
+  ]));
+  $('rep-list').previousElementSibling.hidden = false;
+  $('effort-field').hidden = false;
+  $('effort').value = '';
+  $('share').hidden = !navigator.share;
+  $('share-status').textContent = '';
+  show('summary');
+}
+
 function renderSummary(details) {
+  $('effort-field').hidden = true;
   const { valid, rejected, goal, completed, reps } = session;
   $('verdict').textContent = completed ? 'Séance validée' : 'Séance non validée';
   $('verdict').className = completed ? 'good' : '';
@@ -429,16 +499,34 @@ tag('small', exercise.detail(r)),
   show('summary');
 }
 
+const summaryText = () => (session.items ? guidedPrompt([session]) : toPrompt(session, exercise.aiNote));
+
+$('effort').append(...Array.from({ length: 10 }, (_, i) => new Option(i + 1)));
+$('effort').addEventListener('change', () => {
+  session.effort = Number($('effort').value) || undefined;
+  updateSession(session);
+});
+$('copy-history').addEventListener('click', async () => {
+  // Le détail de chaque répétition n'aide pas à choisir la séance suivante.
+  const recent = loadSessions().slice(0, 10).map(({ reps, ...rest }) => rest);
+  try {
+    await navigator.clipboard.writeText(guidedPrompt(recent));
+    $('history-status').textContent = 'Copié, colle-le dans la conversation avec ton coach.';
+  } catch {
+    $('history-status').textContent = 'La copie a été bloquée par le navigateur.';
+  }
+});
+$('today-start').addEventListener('click', () => runGuided(planned, $('today-sound').checked));
 $('share').addEventListener('click', async () => {
   try {
-    await navigator.share({ text: toPrompt(session, exercise.aiNote) });
+    await navigator.share({ text: summaryText() });
   } catch (error) {
     if (error.name !== 'AbortError') $('share-status').textContent = 'Partage impossible, utilise « Copier le bilan ».';
   }
 });
 $('copy').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(toPrompt(session, exercise.aiNote));
+    await navigator.clipboard.writeText(summaryText());
     $('share-status').textContent = 'Bilan copié, colle-le dans ton IA.';
   } catch {
     $('share-status').textContent = 'La copie a été bloquée par le navigateur.';
@@ -468,11 +556,24 @@ document.addEventListener('visibilitychange', () => {
 });
 
 $('exercise-field').hidden = exercises.length < 2;
-$('exercise').append(...exercises.map((e) => new Option(e.name, e.id)));
+const groups = Map.groupBy(exercises, (e) => (e.guided ? e.coach.family : 'Jugés par la caméra'));
+$('exercise').append(...[...groups].map(([label, list]) => {
+  const group = Object.assign(document.createElement('optgroup'), { label });
+  group.append(...list.map((e) => new Option(e.name, e.id)));
+  return group;
+}));
+fill($('templates'), TEMPLATES.map(({ name, when, code }) => [
+  Object.assign(tag('a', name), { href: `?seance=${code}` }), ` : ${when}`,
+]));
 $('exercise').addEventListener('change', () => {
   exercise = exercises.find((e) => e.id === $('exercise').value);
-  $('goal').value = exercise.goal;
+  if (exercise.guided) {
+    const { normal: [sets, amount], rest, unit, sides } = exercise.dose;
+    Object.entries({ sets, amount, rest }).forEach(([id, value]) => { $(id).value = value; });
+    $('amount-label').textContent = (unit === 's' ? 'Secondes' : 'Répétitions') + (sides ? ' par côté' : '');
+  } else $('goal').value = exercise.goal;
   renderHome();
 });
+planned = readPlan();
 renderHome();
 fillCameras($('facing'), savedCamera());
